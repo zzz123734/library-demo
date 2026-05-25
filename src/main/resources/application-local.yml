@@ -1,0 +1,9 @@
+# 无 RocketMQ 时使用：--spring.profiles.active=local
+app:
+  mq:
+    enabled: false
+
+spring:
+  autoconfigure:
+    exclude:
+      - org.apache.rocketmq.spring.autoconfigure.RocketMQAutoConfiguration

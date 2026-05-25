@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>图书借阅管理系统</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: #f0f2f5; color: #333; min-height: 100vh; }
+.header { background: linear-gradient(135deg, #1a73e8, #0d47a1); color: #fff; padding: 20px 0; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.header h1 { font-size: 1.6rem; font-weight: 600; letter-spacing: 1px; }
+.header p { font-size: .85rem; opacity: .8; margin-top: 4px; }
+.container { max-width: 900px; margin: 20px auto; padding: 0 16px; }
+.card { background: #fff; border-radius: 10px; padding: 20px 24px; margin-bottom: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.card h3 { font-size: 1.05rem; margin-bottom: 14px; color: #1a73e8; display: flex; align-items: center; gap: 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+input, button, select { font-size: .9rem; padding: 8px 14px; border-radius: 6px; border: 1px solid #d0d5dd; outline: none; transition: border-color .2s; }
+input:focus { border-color: #1a73e8; box-shadow: 0 0 0 3px rgba(26,115,232,.12); }
+input { flex: 1; min-width: 120px; }
+button { cursor: pointer; font-weight: 500; border: none; color: #fff; background: #1a73e8; white-space: nowrap; }
+button:hover { background: #1557b0; }
+button:active { transform: scale(.97); }
+button.secondary { background: #fff; color: #1a73e8; border: 1px solid #1a73e8; }
+button.secondary:hover { background: #e8f0fe; }
+button.danger { background: #d93025; }
+button.danger:hover { background: #b3261e; }
+.badge { display: inline-block; font-size: .75rem; padding: 3px 10px; border-radius: 12px; font-weight: 600; }
+.badge-get { background: #e8f5e9; color: #2e7d32; }
+.badge-post { background: #fff3e0; color: #e65100; }
+table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .9rem; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #eee; }
+th { background: #f8f9fa; font-weight: 600; color: #555; font-size: .8rem; text-transform: uppercase; letter-spacing: .5px; }
+tr:hover td { background: #f8f9ff; }
+.stock-low { color: #d93025; font-weight: 700; }
+.stock-ok { color: #188038; }
+.result-box { background: #1e1e1e; color: #d4d4d4; border-radius: 8px; padding: 14px 18px; font-family: "Cascadia Code", "Fira Code", Consolas, monospace; font-size: .8rem; max-height: 260px; overflow-y: auto; white-space: pre-wrap; word-break: break-all; line-height: 1.5; }
+.result-box.success { border-left: 4px solid #34a853; }
+.result-box.error { border-left: 4px solid #d93025; }
+.spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid #ccc; border-top-color: #1a73e8; border-radius: 50%; animation: spin .6s linear infinite; margin-right: 6px; vertical-align: middle; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.tag { font-size: .7rem; background: #e8eaed; padding: 2px 8px; border-radius: 4px; margin-left: 6px; }
+.footer { text-align: center; padding: 16px; color: #999; font-size: .75rem; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>📚 图书借阅管理系统</h1>
+  <p>Spring Boot · MySQL · Redis · RocketMQ</p>
+</div>
+
+<div class="container">
+
+  <!-- 用户 ID + 健康检查 -->
+  <div class="card">
+    <h3>⚙️ 全局设置</h3>
+    <div class="row">
+      <label style="font-weight:500;white-space:nowrap;">用户 ID：</label>
+      <input type="number" id="userIdInput" value="1" min="1" style="max-width:100px;" placeholder="输入用户ID">
+      <span style="color:#888;font-size:.8rem;">（借阅 & 查书需要）</span>
+      <button onclick="checkHealth()" style="margin-left:auto;">🏥 健康检查</button>
+    </div>
+  </div>
+
+  <!-- 图书列表 -->
+  <div class="card">
+    <h3>📖 图书列表 <span class="badge badge-get">GET</span> <span class="tag">/api/books</span></h3>
+    <div class="row" style="margin-bottom:10px;">
+      <button onclick="loadBooks()">🔄 刷新列表</button>
+      <button class="secondary" onclick="getBookById()">🔍 查询单本</button>
+      <input type="number" id="bookIdQuery" placeholder="输入图书ID" style="max-width:120px;">
+    </div>
+    <div id="booksTable"></div>
+    <div id="singleBookResult" style="margin-top:8px;"></div>
+  </div>
+
+  <!-- 借阅 -->
+  <div class="card">
+    <h3>📤 借阅图书 <span class="badge badge-post">POST</span> <span class="tag">/api/borrow</span></h3>
+    <div class="row">
+      <input type="number" id="borrowBookId" placeholder="图书 ID" style="max-width:120px;" value="1" min="1">
+      <button onclick="borrowBook()">🚀 立即借阅</button>
+      <button class="danger" onclick="borrowConcurrent()">⚡ 并发借阅×10</button>
+    </div>
+    <div id="borrowResult" style="margin-top:10px;"></div>
+  </div>
+
+  <!-- Redis 演示 -->
+  <div class="card">
+    <h3>🧪 Redis 五种数据结构演示 <span class="badge badge-get">GET</span> <span class="tag">/api/redis/demo</span></h3>
+    <button onclick="redisDemo()">▶ 运行演示</button>
+    <div id="redisResult" style="margin-top:10px;"></div>
+  </div>
+
+  <!-- 日志输出 -->
+  <div class="card">
+    <h3>📋 操作日志</h3>
+    <button class="secondary" onclick="clearLogs()" style="margin-bottom:8px;">🗑 清空日志</button>
+    <div class="result-box" id="logBox"></div>
+  </div>
+
+</div>
+
+<div class="footer">图书借阅管理系统 Demo · 端口 8081</div>
+
+<script>
+const BASE = 'http://localhost:8081';
+const userIdInput = document.getElementById('userIdInput');
+const logBox = document.getElementById('logBox');
+
+// ============ 工具函数 ============
+function getUserId() { return userIdInput.value || '1'; }
+function log(msg, isError) { logBox.innerHTML += `<span style="color:${isError?'#f28b82':'#8ab4f8'}">[${new Date().toLocaleTimeString()}]</span> ${msg}\n`; logBox.scrollTop = logBox.scrollHeight; }
+function clearLogs() { logBox.innerHTML = ''; }
+
+async function apiGet(path, needAuth) {
+  const headers = {};
+  if (needAuth) headers['X-User-Id'] = getUserId();
+  log(`GET ${path}` + (needAuth ? ` (X-User-Id: ${getUserId()})` : ''));
+  const res = await fetch(BASE + path, { headers });
+  const json = await res.json();
+  log(`← ${res.status} ${JSON.stringify(json).substring(0, 200)}`);
+  return { status: res.status, data: json };
+}
+
+async function apiPost(path, body, needAuth) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (needAuth) headers['X-User-Id'] = getUserId();
+  log(`POST ${path} body=${JSON.stringify(body)}` + (needAuth ? ` (X-User-Id: ${getUserId()})` : ''));
+  const res = await fetch(BASE + path, { method: 'POST', headers, body: JSON.stringify(body) });
+  const json = await res.json();
+  log(`← ${res.status} ${JSON.stringify(json).substring(0, 200)}`);
+  return { status: res.status, data: json };
+}
+
+// ============ 健康检查 ============
+async function checkHealth() {
+  const { data } = await apiGet('/api/health', false);
+  const el = document.getElementById('healthResult');
+  if (!el) {
+    const h3 = document.querySelector('.card h3');
+    const div = document.createElement('div');
+    div.id = 'healthResult';
+    div.style.marginTop = '8px';
+    h3.parentNode.appendChild(div);
+  }
+  const r = document.getElementById('healthResult');
+  r.innerHTML = data.code === 200
+    ? '<span style="color:#188038;">✅ 服务正常运行 (端口 8081)</span>'
+    : '<span style="color:#d93025;">❌ 服务异常</span>';
+}
+
+// ============ 图书列表 ============
+async function loadBooks() {
+  const { data } = await apiGet('/api/books', true);
+  const el = document.getElementById('booksTable');
+  if (data.code !== 200) { el.innerHTML = `<p style="color:#d93025;">❌ ${data.message}</p>`; return; }
+  const books = data.data;
+  if (!books || books.length === 0) { el.innerHTML = '<p>暂无图书</p>'; return; }
+  let html = `<table><thead><tr><th>ID</th><th>书名</th><th>作者</th><th>库存</th><th>操作</th></tr></thead><tbody>`;
+  books.forEach(b => {
+    const stockClass = b.stock <= 2 ? 'stock-low' : 'stock-ok';
+    html += `<tr>
+      <td>${b.id}</td><td><strong>${b.title}</strong></td><td>${b.author || '-'}</td>
+      <td class="${stockClass}">${b.stock}</td>
+      <td>
+        <button onclick="quickBorrow(${b.id})" style="font-size:.75rem;padding:4px 10px;" ${b.stock <= 0 ? 'disabled' : ''}>借阅</button>
+        <button class="secondary" onclick="quickDetail(${b.id})" style="font-size:.75rem;padding:4px 10px;">详情</button>
+      </td></tr>`;
+  });
+  html += '</tbody></table>';
+  el.innerHTML = html;
+}
+
+async function getBookById() {
+  const id = document.getElementById('bookIdQuery').value;
+  if (!id) { alert('请输入图书 ID'); return; }
+  const { data } = await apiGet('/api/books/' + id, true);
+  const el = document.getElementById('singleBookResult');
+  if (data.code === 200) {
+    const b = data.data;
+    el.innerHTML = `<div class="result-box success">📗 《${b.title}》 | 作者：${b.author || '-'} | 库存：<strong>${b.stock}</strong> | ID：${b.id}</div>`;
+  } else {
+    el.innerHTML = `<div class="result-box error">❌ ${data.message}</div>`;
+  }
+}
+
+// ============ 快捷操作 ============
+function quickBorrow(id) { document.getElementById('borrowBookId').value = id; borrowBook(); }
+async function quickDetail(id) { document.getElementById('bookIdQuery').value = id; await getBookById(); }
+
+// ============ 借阅 ============
+async function borrowBook() {
+  const bookId = parseInt(document.getElementById('borrowBookId').value);
+  if (!bookId) { alert('请输入图书 ID'); return; }
+  const { data } = await apiPost('/api/borrow', { bookId }, true);
+  const el = document.getElementById('borrowResult');
+  if (data.code === 200) {
+    const r = data.data;
+    el.innerHTML = `<div class="result-box success">✅ 借阅成功！<br>用户 ID：${r.userId} &nbsp;|&nbsp; 图书 ID：${r.bookId} &nbsp;|&nbsp; 记录 ID：${r.id} &nbsp;|&nbsp; 状态：${r.status === 1 ? '已借出' : r.status}</div>`;
+    setTimeout(loadBooks, 300);
+  } else {
+    el.innerHTML = `<div class="result-box error">❌ 借阅失败：${data.message}</div>`;
+  }
+}
+
+async function borrowConcurrent() {
+  const bookId = parseInt(document.getElementById('borrowBookId').value);
+  if (!bookId) { alert('请输入图书 ID'); return; }
+  log(`🚀 开始并发借阅 ×10 (bookId=${bookId}) ...`);
+  const promises = [];
+  for (let i = 0; i < 10; i++) {
+    promises.push(apiPost('/api/borrow', { bookId }, true));
+  }
+  const results = await Promise.all(promises);
+  const success = results.filter(r => r.data.code === 200).length;
+  const fail = results.filter(r => r.data.code !== 200).length;
+  const el = document.getElementById('borrowResult');
+  el.innerHTML = `<div class="result-box ${success > 0 ? 'success' : 'error'}">⚡ 并发借阅结果：成功 <strong>${success}</strong> 次，失败 <strong>${fail}</strong> 次（分布式锁生效）</div>`;
+  log(`并发完成：成功 ${success} / 失败 ${fail}`);
+  setTimeout(loadBooks, 500);
+}
+
+// ============ Redis 演示 ============
+async function redisDemo() {
+  const { data } = await apiGet('/api/redis/demo', false);
+  const el = document.getElementById('redisResult');
+  if (data.code === 200) {
+    el.innerHTML = `<div class="result-box success">${JSON.stringify(data.data, null, 2)}</div>`;
+  } else {
+    el.innerHTML = `<div class="result-box error">❌ ${data.message}</div>`;
+  }
+}
+
+// ============ 页面加载 ============
+(async function init() {
+  log('📚 图书借阅管理系统已就绪');
+  await checkHealth();
+  await loadBooks();
+})();
+</script>
+
+</body>
+</html>

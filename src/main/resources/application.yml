@@ -1,0 +1,40 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: onboarding-demo
+  datasource:
+    url: jdbc:mysql://localhost:3306/library_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: mysql
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      database: 0
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+
+# RocketMQ（默认开启；无 MQ 环境请使用 profile=local，见 application-local.yml）
+app:
+  mq:
+    enabled: true
+    borrow-topic: library-borrow-topic
+    borrow-consumer-group: library-borrow-consumer-group
+
+rocketmq:
+  name-server: 127.0.0.1:9876
+  producer:
+    group: library-producer-group
+    send-message-timeout: 3000
+    retry-times-when-send-failed: 2
+  consumer:
+    pull-batch-size: 10

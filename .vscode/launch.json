@@ -1,0 +1,22 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "LibraryApplication (含 RocketMQ)",
+      "request": "launch",
+      "mainClass": "com.example.library.LibraryApplication",
+      "projectName": "onboarding-demo",
+      "cwd": "${workspaceFolder}/onboarding-demo"
+    },
+    {
+      "type": "java",
+      "name": "LibraryApplication (无 MQ)",
+      "request": "launch",
+      "mainClass": "com.example.library.LibraryApplication",
+      "projectName": "onboarding-demo",
+      "cwd": "${workspaceFolder}/onboarding-demo",
+      "vmArgs": "-Dspring.profiles.active=local"
+    }
+  ]
+}
